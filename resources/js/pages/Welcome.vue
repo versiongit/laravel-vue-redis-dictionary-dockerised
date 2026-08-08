@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ref } from 'vue';
 
 defineProps<{
     canLogin?: boolean;
 }>();
-
-const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-const searchQuery = ref('');
 </script>
 
 <template>
@@ -38,11 +34,11 @@ const searchQuery = ref('');
         </header>
 
         <!-- Main Hero Section -->
-        <main class="max-w-5xl w-full mx-auto px-6 py-16 space-y-12">
+        <main class="max-w-5xl w-full mx-auto px-6 py-20 space-y-16">
             <!-- Hero Title -->
-            <div class="text-center space-y-4 max-w-2xl mx-auto">
-                <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-semibold">
-                    <span>⚡ Powered by Laravel & Vue js</span>
+            <div class="text-center space-y-6 max-w-2xl mx-auto">
+                <div class="inline-flex items-center space-x-2 px-3.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-semibold">
+                    <span>⚡ Powered by Laravel & Vue.js</span>
                 </div>
                 <h1 class="text-4xl sm:text-6xl font-black tracking-tight text-white">
                     Search Any Word, <br>
@@ -51,41 +47,41 @@ const searchQuery = ref('');
                 <p class="text-slate-400 text-lg">
                     Fast dictionary search engine backed by real-time query performance metrics.
                 </p>
-            </div>
 
-            <!-- Search Bar Box -->
-            <div class="relative max-w-2xl mx-auto">
-                <div class="relative flex items-center bg-slate-900 border border-sidebar-border/70 dark:border-sidebar-border rounded-xl p-2 shadow-2xl focus-within:border-indigo-500 transition-all">
-                    <input 
-                        type="text" 
-                        v-model="searchQuery"
-                        placeholder="Type a word (e.g., algorithm, vue, database)..."
-                        class="w-full bg-transparent px-4 py-3 text-base text-white placeholder-slate-500 focus:outline-none"
-                    >
-                    <button class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-3 rounded-lg transition-all text-sm">
-                        Search
-                    </button>
+                <!-- Action CTA Button -->
+                <div class="pt-4 flex justify-center">
+                    <Link v-if="$page.props.auth?.user" href="/dashboard" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-8 py-3.5 rounded-xl shadow-lg shadow-indigo-600/30 transition-all text-base">
+                        Open Dashboard →
+                    </Link>
+                    <Link v-else href="/login" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-8 py-3.5 rounded-xl shadow-lg shadow-indigo-600/30 transition-all text-base">
+                        Log in to Search →
+                    </Link>
                 </div>
             </div>
 
-            <!-- Alphabet Grid Section -->
-            <div class="space-y-4">
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 text-center">Browse by Alphabet</h3>
-                <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-9 gap-3 max-w-3xl mx-auto">
-                    <div 
-                        v-for="letter in alphabet" 
-                        :key="letter"
-                        class="aspect-square rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-slate-900/60 hover:bg-indigo-600/20 hover:border-indigo-500/50 flex items-center justify-center font-bold text-slate-200 hover:text-indigo-400 cursor-pointer transition-all shadow-sm"
-                    >
-                        {{ letter }}
-                    </div>
+            <!-- Feature Highlights Cards -->
+            <div class="grid md:grid-cols-3 gap-6 max-w-4xl mx-auto">
+                <div class="rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-slate-900/40 p-6 space-y-3">
+                    <div class="w-10 h-10 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-xl">⚡</div>
+                    <h3 class="font-bold text-white text-lg">Instant Lookup</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">Search thousands of dictionary definitions with sub-millisecond query execution speeds.</p>
+                </div>
+                <div class="rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-slate-900/40 p-6 space-y-3">
+                    <div class="w-10 h-10 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-xl">📊</div>
+                    <h3 class="font-bold text-white text-lg">Live Query Stats</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">Track API execution times, response metrics, and request performance logs in real-time.</p>
+                </div>
+                <div class="rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-slate-900/40 p-6 space-y-3">
+                    <div class="w-10 h-10 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-xl">🔤</div>
+                    <h3 class="font-bold text-white text-lg">Alphabet Browse</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">Paginated alphabetical navigation through your entire dictionary word database.</p>
                 </div>
             </div>
         </main>
 
         <!-- Footer -->
         <footer class="border-t border-sidebar-border/70 dark:border-sidebar-border py-6 text-center text-xs text-slate-500">
-            DictVue • Built with Laravel, Vue js & Tailwind CSS
+            DictVue • Built with Laravel, Vue.js & Tailwind CSS
         </footer>
     </div>
 </template>

@@ -55,7 +55,23 @@ const closeModal = () => {
                     <Button variant="destructive">Delete account</Button>
                 </DialogTrigger>
                 <DialogContent>
-                    <form class="space-y-6" @submit="deleteUser">
+                    <!-- <form class="space-y-6" @submit="deleteUser"> -->
+                        <DialogHeader class="space-y-3">
+                            <DialogTitle>Account deletion is disabled</DialogTitle>
+                            <DialogDescription>
+                                Account deletion is disabled on this demo website.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        
+
+                        <DialogFooter>
+                            <DialogClose as-child>
+                                <Button variant="secondary" @click="closeModal"> Cancel </Button>
+                            </DialogClose>
+                        </DialogFooter>
+                    <!-- </form> -->
+                    <!-- <form class="space-y-6" @submit="deleteUser">
                         <DialogHeader class="space-y-3">
                             <DialogTitle>Are you sure you want to delete your account?</DialogTitle>
                             <DialogDescription>
@@ -79,7 +95,7 @@ const closeModal = () => {
                                 <button type="submit">Delete account</button>
                             </Button>
                         </DialogFooter>
-                    </form>
+                    </form> -->
                 </DialogContent>
             </Dialog>
         </div>

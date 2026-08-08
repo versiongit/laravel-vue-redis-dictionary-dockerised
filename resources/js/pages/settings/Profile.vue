@@ -89,7 +89,11 @@ const submit = () => {
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-4">
+                    <!-- <div class="flex items-center gap-4">
+                        <p class="bg-gray-200 dark:bg-gray-900 p-5 text-red-500 w-full text-center italic">Profile update is disabled for this demo.</p>
+                    </div> -->
+
+                    <!-- <div class="flex items-center gap-4">
                         <Button :disabled="form.processing">Save</Button>
 
                         <TransitionRoot
@@ -101,11 +105,11 @@ const submit = () => {
                         >
                             <p class="text-sm text-neutral-600">Saved.</p>
                         </TransitionRoot>
-                    </div>
+                    </div> -->
                 </form>
             </div>
 
-            <DeleteUser />
+            <!-- <DeleteUser /> -->
         </SettingsLayout>
     </AppLayout>
 </template>

@@ -15,76 +15,106 @@ defineProps<{
     name?: string;
 }>();
 
-const stats = ref([
-    { label: 'Total Words', value: '125,480', sub: 'Database Table `dictionary`', color: 'text-white' },
-    { label: 'Avg Query Speed', value: '1.42 ms', sub: '⚡ Real-time Latency', color: 'text-emerald-400' },
-    { label: 'Search Requests', value: '3,842', sub: 'Total Logged Queries', color: 'text-indigo-400' },
-]);
+const searchQuery = ref('');
+const selectedLetter = ref<string | null>(null);
+const currentPage = ref(1);
+const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
-const queryLogs = ref([
-    { query: 'detail=algorithm', speed: '1.12 ms', status: '200 OK', time: '10:42:01 AM' },
-    { query: 'word=data', speed: '0.84 ms', status: '200 OK', time: '10:41:45 AM' },
-    { query: 'letter=A&page=1', speed: '2.05 ms', status: '200 OK', time: '10:40:12 AM' },
-]);
+const wordOfTheDay = {
+    word: 'Algorithm',
+    meaning: 'A self-contained step-by-step set of operations to be performed by a computer system.'
+};
+
+const sampleWords = [
+    { id: 101, word: 'algorithm', meaning: 'A process or set of rules to be followed in calculations or other problem-solving operations.' },
+    { id: 102, word: 'API', meaning: 'Application Programming Interface: A set of functions allowing applications to access system features.' },
+    { id: 103, word: 'backend', meaning: 'The server-side part of a web application responsible for managing data and logic.' },
+    { id: 104, word: 'binary', meaning: 'A system of numerical notation using digits 0 and 1.' }
+];
 </script>
 
 <template>
-    <Head title="Dashboard" />
+    <Head title="Dashboard - Search Engine" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-6">
-            <!-- Top Stats Cards -->
-            <div class="grid auto-rows-min gap-4 md:grid-cols-3">
-                <div 
-                    v-for="stat in stats" 
-                    :key="stat.label" 
-                    class="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-slate-900/40 p-6 flex flex-col justify-between"
-                >
-                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">{{ stat.label }}</span>
-                    <div>
-                        <div class="text-3xl font-black" :class="stat.color">{{ stat.value }}</div>
-                        <div class="text-xs text-slate-500 mt-1 font-mono">{{ stat.sub }}</div>
-                    </div>
-                </div>
+            
+            <!-- Word of the Day Banner -->
+            <div class="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-gradient-to-r from-indigo-900/90 via-indigo-900 to-indigo-900/80 dark:bg-gradient-to-r dark:from-indigo-900/50 dark:via-slate-900 dark:to-slate-900 p-6">
+                <div class="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-2">🌟 Word of the Day</div>
+                <h2 class="text-2xl font-black text-white capitalize mb-1">{{ wordOfTheDay.word }}</h2>
+                <p class="text-slate-300 text-sm max-w-3xl leading-relaxed">{{ wordOfTheDay.meaning }}</p>
             </div>
 
-            <!-- Main Dashboard Panel -->
-            <div class="relative min-h-[50vh] flex-1 rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-slate-900/40 p-6 space-y-6">
-                <div class="flex justify-between items-center border-b border-sidebar-border/70 pb-4">
-                    <div>
-                        <h3 class="text-lg font-bold text-white">API Query Latency Log</h3>
-                        <p class="text-xs text-slate-400">Live request executions and database search metrics</p>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 text-xs font-mono font-bold border border-emerald-500/20">
-                        ● Engine Active
+            <!-- Search Bar Box -->
+            <div class="space-y-2">
+                <div class="relative flex items-center text-dark  bg-slate-900 dark:bg-slate-900 border border-sidebar-border/70 dark:border-sidebar-border rounded-xl p-2 shadow-xl focus-within:border-indigo-500 transition-all">
+                    <input 
+                        type="text" 
+                        v-model="searchQuery"
+                        placeholder="Search dictionary (e.g., algorithm, vue, database)..."
+                        class="w-full bg-transparent px-4 py-3 text-base dark:text-white dark:placeholder-slate-500 focus:outline-none"
+                    >
+                    <button class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-3 rounded-lg transition-all text-sm">
+                        Search
+                    </button>
+                </div>
+                <div class="flex items-center space-x-2 text-xs font-mono text-slate-400 px-1">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">
+                        ⚡ Query Execution Speed: 1.12 ms
                     </span>
                 </div>
+            </div>
 
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-300">
-                        <thead class="text-xs font-mono uppercase text-slate-500 border-b border-sidebar-border/70">
-                            <tr>
-                                <th class="py-3 px-4">Timestamp</th>
-                                <th class="py-3 px-4">Query / Endpoint</th>
-                                <th class="py-3 px-4">Status</th>
-                                <th class="py-3 px-4 text-right">Execution Speed</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-sidebar-border/40 font-mono text-xs">
-                            <tr v-for="(log, idx) in queryLogs" :key="idx" class="hover:bg-slate-800/40">
-                                <td class="py-3.5 px-4 text-slate-400">{{ log.time }}</td>
-                                <td class="py-3.5 px-4 font-bold text-white">{{ log.query }}</td>
-                                <td class="py-3.5 px-4 text-emerald-400">{{ log.status }}</td>
-                                <td class="py-3.5 px-4 text-right">
-                                    <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">
-                                        {{ log.speed }}
-                                    </span>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+            <!-- Alphabet Browse Section -->
+            <div class="space-y-3">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Browse by Alphabet</h3>
+                <div class="flex flex-wrap gap-2">
+                    <button 
+                        @click="selectedLetter = null"
+                        :class="!selectedLetter ? 'bg-indigo-600 text-white' : 'dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'"
+                        class="px-3 py-2 rounded-xl text-xs font-bold transition-all border border-sidebar-border/70"
+                    >
+                        ALL
+                    </button>
+                    <button 
+                        v-for="letter in alphabet" 
+                        :key="letter"
+                        @click="selectedLetter = letter"
+                        :class="selectedLetter === letter ? 'bg-indigo-600 text-white' : 'dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'"
+                        class="w-9 h-9 rounded-xl text-xs font-bold transition-all border border-sidebar-border/70 flex items-center justify-center"
+                    >
+                        {{ letter }}
+                    </button>
                 </div>
             </div>
+
+            <!-- Results Grid -->
+            <div class="space-y-4">
+                <h3 class="text-base font-bold text-dark dark:text-white">Dictionary Results</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div 
+                        v-for="item in sampleWords" 
+                        :key="item.id"
+                        class="rounded-xl border border-sidebar-border/70 dark:border-sidebar-border dark:bg-slate-900/40 p-5 space-y-2 dark:hover:border-indigo-500/50 transition-all"
+                    >
+                        <h4 class="text-lg font-bold text-slate dark:text-white capitalize">{{ item.word }}</h4>
+                        <p class="dark:text-slate-300 text-xs leading-relaxed">{{ item.meaning }}</p>
+                    </div>
+                </div>
+
+                <!-- Pagination Controls -->
+                <div class="flex justify-between items-center rounded-xl border border-sidebar-border/70 dark:bg-slate-900/40 p-4 mt-6">
+                    <button class="px-4 py-2 dark:bg-slate-900 border border-sidebar-border/70 rounded-lg text-xs font-semibold text-slate-400">
+                        ← Previous
+                    </button>
+                    <span class="text-xs font-mono dark:text-slate-400">Page {{ currentPage }} of 5</span>
+                    <button class="px-4 py-2 dark:bg-slate-900 border border-sidebar-border/70 rounded-lg text-xs font-semibold dark:text-white dark:hover:bg-slate-800">
+                        Next →
+                    </button>
+                </div>
+            </div>
+
         </div>
     </AppLayout>
 </template>
