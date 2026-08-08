@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Models\Dictionary;
+use Illuminate\Http\Request;
 
 
 Route::get('/', function () {
@@ -13,12 +14,41 @@ Route::get('dashboard', function () {
     return Inertia::render('Dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
-Route::get('search', function () {
-    // return Inertia::render('Dashboard');
-    $data = Dictionary::select()->where("word","verbose")->limit(1)->get();
+Route::get('search', function (Request $request) {
+    $query = $request->input('q');
+    $query = "v";
+    // Return empty list if query is empty or too short
+    if (!$query || strlen($query) < 1) {
+        return response()->json([]);
+    }
 
-    response($data[0]->word, 200);
-})->middleware(['auth', 'verified'])->name('searc');
+    // Search database for words starting with $query
+    $suggestions = Dictionary::select('id', 'word', 'meaning')
+    ->where('word', 'LIKE', "%{$query}%")
+    ->orderByRaw("
+        CASE 
+            WHEN word = ? THEN 1
+            WHEN word LIKE ? AND word NOT LIKE '% %' THEN 2
+            WHEN word LIKE ? THEN 3
+            ELSE 4
+        END
+    ", [$query, "{$query}%", "{$query}%"])
+    ->orderBy('word', 'ASC')
+    ->limit(5)
+    ->get();
+
+    // Returning an Eloquent collection automatically returns JSON (HTTP 200)
+    return response()->json($suggestions);
+    // // Fetch the first matching record safely
+    // $entry = Dictionary::where("word", "verbose")->limit(5)->get();
+
+    // if (!$entry) {
+    //     return response('Word not found', 404);
+    // }
+
+    // // Must use 'return' here
+    // return response($entry, 200);
+})->middleware(['auth', 'verified'])->name('search');
 
 
 Route::get('stats', function () {
