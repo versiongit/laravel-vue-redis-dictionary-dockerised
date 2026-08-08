@@ -15,11 +15,15 @@ Route::get('dashboard', function () {
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::get('search', function (Request $request) {
+    $startTime = microtime(true);
     $query = $request->input('q');
-    $query = "v";
+    // $query = "v";
     // Return empty list if query is empty or too short
     if (!$query || strlen($query) < 1) {
-        return response()->json([]);
+        return response()->json([
+            'results' => [],
+            'execution_time' => 0
+        ]);
     }
 
     // Search database for words starting with $query
@@ -37,8 +41,14 @@ Route::get('search', function (Request $request) {
     ->limit(5)
     ->get();
 
+    $executionTime = round((microtime(true) - $startTime) * 1000, 2);
+
     // Returning an Eloquent collection automatically returns JSON (HTTP 200)
-    return response()->json($suggestions);
+    return response()->json([
+        'results' => $suggestions,
+        'execution_time' => $executionTime
+    ]);
+    // return response()->json($suggestions);
     // // Fetch the first matching record safely
     // $entry = Dictionary::where("word", "verbose")->limit(5)->get();
 

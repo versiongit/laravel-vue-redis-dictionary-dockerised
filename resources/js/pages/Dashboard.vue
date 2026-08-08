@@ -3,6 +3,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import axios from 'axios';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -15,7 +16,15 @@ defineProps<{
     name?: string;
 }>();
 
+interface WordItem {
+    id: number;
+    word: string;
+    meaning: string;
+}
+
 const searchQuery = ref('');
+const suggestions = ref<WordItem[]>([]);
+const executionTime = ref<number>(1.12);
 const selectedLetter = ref<string | null>(null);
 const currentPage = ref(1);
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -25,12 +34,40 @@ const wordOfTheDay = {
     meaning: 'A self-contained step-by-step set of operations to be performed by a computer system.'
 };
 
-const sampleWords = [
+const sampleWords = ref<WordItem[]>([
     { id: 101, word: 'algorithm', meaning: 'A process or set of rules to be followed in calculations or other problem-solving operations.' },
     { id: 102, word: 'API', meaning: 'Application Programming Interface: A set of functions allowing applications to access system features.' },
     { id: 103, word: 'backend', meaning: 'The server-side part of a web application responsible for managing data and logic.' },
     { id: 104, word: 'binary', meaning: 'A system of numerical notation using digits 0 and 1.' }
-];
+]);
+
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+const handleSearchInput = () => {
+    if (debounceTimer) clearTimeout(debounceTimer);
+
+    if (!searchQuery.value.trim()) {
+        suggestions.value = [];
+        return;
+    }
+
+    debounceTimer = setTimeout(async () => {
+        try {
+            const response = await axios.get('/search', {
+                params: { q: searchQuery.value }
+            });
+            suggestions.value = response.data.results;
+            executionTime.value = response.data.execution_time;
+        } catch (error) {
+            console.error('Search request failed:', error);
+        }
+    }, 200);
+};
+
+const selectSuggestion = (item: WordItem) => {
+    searchQuery.value = item.word;
+    suggestions.value = [];
+};
 </script>
 
 <template>
@@ -46,12 +83,13 @@ const sampleWords = [
                 <p class="text-slate-300 text-sm max-w-3xl leading-relaxed">{{ wordOfTheDay.meaning }}</p>
             </div>
 
-            <!-- Search Bar Box -->
-            <div class="space-y-2">
-                <div class="relative flex items-center text-dark  bg-slate-900 dark:bg-slate-900 border border-sidebar-border/70 dark:border-sidebar-border rounded-xl p-2 shadow-xl focus-within:border-indigo-500 transition-all">
+            <!-- Search Bar Box with Dropdown -->
+            <div class="space-y-2 relative">
+                <div class="relative flex items-center dark:text-white bg-gray-100 dark:bg-slate-900 border border-sidebar-border/70 dark:border-sidebar-border rounded-xl p-2 shadow-xl focus-within:border-indigo-500 transition-all">
                     <input 
                         type="text" 
                         v-model="searchQuery"
+                        @input="handleSearchInput"
                         placeholder="Search dictionary (e.g., algorithm, vue, database)..."
                         class="w-full bg-transparent px-4 py-3 text-base dark:text-white dark:placeholder-slate-500 focus:outline-none"
                     >
@@ -59,9 +97,28 @@ const sampleWords = [
                         Search
                     </button>
                 </div>
+
+                <!-- Suggestions Dropdown -->
+                <div 
+                    v-if="suggestions.length > 0" 
+                    class="absolute left-0 right-0 top-full mt-2 z-50 bg-white dark:bg-indigo-900 border border-sidebar-border/70 rounded-xl shadow-2xl overflow-hidden"
+                >
+                    <ul>
+                        <li 
+                            v-for="item in suggestions" 
+                            :key="item.id"
+                            @click="selectSuggestion(item)"
+                            class="px-4 py-3 hover:bg-indigo-600/10 dark:hover:bg-indigo-600/50 border-b border-sidebar-border/40 last:border-0 cursor-pointer transition-colors"
+                        >
+                            <span class="font-bold text-gray-500 dark:text-white capitalize">{{ item.word }}</span>
+                            <p class="text-xs text-slate-400 truncate mt-0.5">{{ item.meaning }}</p>
+                        </li>
+                    </ul>
+                </div>
+
                 <div class="flex items-center space-x-2 text-xs font-mono text-slate-400 px-1">
                     <span class="inline-flex items-center px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">
-                        ⚡ Query Execution Speed: 1.12 ms
+                        Query Execution Speed: {{ executionTime }} ms
                     </span>
                 </div>
             </div>
