@@ -2,7 +2,7 @@
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -68,6 +68,22 @@ const selectSuggestion = (item: WordItem) => {
     searchQuery.value = item.word;
     suggestions.value = [];
 };
+
+const searchContainer = ref<HTMLElement | null>(null);
+
+const handleClickOutside = (event: MouseEvent) => {
+    if (searchContainer.value && !searchContainer.value.contains(event.target as Node)) {
+        suggestions.value = [];
+    }
+};
+
+onMounted(() => {
+    document.addEventListener('click', handleClickOutside);
+});
+
+onUnmounted(() => {
+    document.removeEventListener('click', handleClickOutside);
+});
 </script>
 
 <template>
@@ -84,7 +100,7 @@ const selectSuggestion = (item: WordItem) => {
             </div>
 
             <!-- Search Bar Box with Dropdown -->
-            <div class="space-y-2 relative">
+            <div ref="searchContainer" class="space-y-2 relative">
                 <div class="relative flex items-center dark:text-white bg-gray-100 dark:bg-slate-900 border border-sidebar-border/70 dark:border-sidebar-border rounded-xl p-2 shadow-xl focus-within:border-indigo-500 transition-all">
                     <input 
                         type="text" 
