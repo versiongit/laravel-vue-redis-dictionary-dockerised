@@ -3,6 +3,8 @@
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Models\Dictionary;
+use App\Models\WordOfTheDay;
+use App\Services\WordOfTheDayService;
 use Illuminate\Http\Request;
 
 
@@ -10,9 +12,41 @@ Route::get('/', function () {
     return Inertia::render('Welcome');
 })->name('home');
 
-Route::get('dashboard', function () {
-    return Inertia::render('Dashboard');
+Route::get('dashboard', function (WordOfTheDayService $wotdService) {
+    
+    $wotdRecord = $wotdService->getOrGenerateForToday();
+
+    $wordOfTheDay = $wotdRecord ? [
+        'word' => $wotdRecord->dictionary->word,
+        'meaning' => $wotdRecord->dictionary->meaning,
+        'date' => $wotdRecord->date,
+    ] : null;
+
+    return Inertia::render('Dashboard', [
+        'wordOfTheDay' => $wordOfTheDay
+    ]);
 })->middleware(['auth', 'verified'])->name('dashboard');
+
+Route::get('word-of-the-day/history', function () {
+    $currentYear = now()->year;
+
+    $history = WordOfTheDay::with('dictionary')
+        ->whereYear('date', $currentYear)
+        ->where('date', '<=', now()->toDateString())
+        ->orderBy('date', 'desc')
+        ->get()
+        ->map(fn ($item) => [
+            'id' => $item->id,
+            'date' => $item->date,
+            'word' => $item->dictionary->word,
+            'meaning' => $item->dictionary->meaning,
+        ]);
+
+    return Inertia::render('WordOfTheDayHistory', [
+        'history' => $history,
+        'year' => $currentYear
+    ]);
+})->middleware(['auth', 'verified'])->name('wotd.history');
 
 Route::get('words', function (Request $request) {
     $startTime = microtime(true);

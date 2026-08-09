@@ -2,7 +2,7 @@
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/vue3';
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -17,6 +17,16 @@ interface WordItem {
     word: string;
     meaning: string;
 }
+
+interface WordOfTheDayProp {
+    word: string;
+    meaning: string;
+    date: string;
+}
+
+const props = defineProps<{
+    wordOfTheDay?: WordOfTheDayProp | null;
+}>();
 
 interface PaginationData {
     data: WordItem[];
@@ -38,6 +48,10 @@ const wordsPagination = ref<PaginationData>({
     current_page: 1,
     last_page: 1,
     total: 0,
+});
+
+const skeletonCount = computed(() => {
+    return wordsPagination.value.data.length > 0 ? wordsPagination.value.data.length : 6;
 });
 
 const wordOfTheDay = {
@@ -119,6 +133,9 @@ onMounted(() => {
 onUnmounted(() => {
     document.removeEventListener('click', handleClickOutside);
 });
+
+const isExpanded = ref(false)
+
 </script>
 
 <template>
@@ -128,14 +145,45 @@ onUnmounted(() => {
         <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-6 transition-all duration-300">
             
             <!-- Word of the Day Banner -->
-            <div 
-                v-if="!isAlphabetFocused"
-                class="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-gradient-to-r from-indigo-900/90 via-indigo-900 to-indigo-900/80 dark:bg-gradient-to-r dark:from-indigo-900/50 dark:via-slate-900 dark:to-slate-900 p-6 transition-all duration-300"
-            >
-                <div class="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-2">🌟 Word of the Day</div>
-                <h2 class="text-2xl font-black text-white capitalize mb-1">{{ wordOfTheDay.word }}</h2>
-                <p class="text-slate-300 text-sm max-w-3xl leading-relaxed">{{ wordOfTheDay.meaning }}</p>
-            </div>
+<div 
+    v-if="!isAlphabetFocused && props.wordOfTheDay"
+    class="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-gradient-to-r from-indigo-900/90 via-indigo-900 to-indigo-900/80 dark:bg-gradient-to-r dark:from-indigo-900/50 dark:via-slate-900 dark:to-slate-900 p-6 transition-all duration-300"
+>
+    <div class="flex justify-between items-start mb-2">
+        <div class="text-xs font-bold uppercase tracking-wider text-indigo-400">🌟 Word of the Day ({{ props.wordOfTheDay.date }})</div>
+        <Link 
+            :href="route('wotd.history')"
+            class="px-3 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 text-xs font-semibold border border-indigo-500/30 transition-all"
+        >
+            View Past Words →
+        </Link>
+    </div>
+    <h2 class="text-2xl font-black text-white capitalize mb-1">{{ props.wordOfTheDay.word }}</h2>
+    
+    <!-- Meaning with 200-character limit and Expand/Collapse toggle -->
+    <p class="text-slate-300 text-sm leading-relaxed">
+        {{ 
+            isExpanded || props.wordOfTheDay.meaning.length <= 200 
+                ? props.wordOfTheDay.meaning 
+                : props.wordOfTheDay.meaning.slice(0, 200) + '...' 
+        }}
+        <button 
+            v-if="props.wordOfTheDay.meaning.length > 200" 
+            @click="isExpanded = !isExpanded"
+            class="ml-1 text-indigo-400 hover:text-indigo-300 font-semibold underline focus:outline-none transition-colors"
+        >
+            {{ isExpanded ? 'Read less' : 'Read more' }}
+        </button>
+    </p>
+
+    <a 
+        :href="route('wotd.history')" 
+        class="table my-3 gap-2 px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-bold transition-all shadow-sm group"
+    >
+        <span>View History of Word of the Day</span>
+        <span class="transition-transform group-hover:translate-x-0.5">→</span>
+    </a>
+</div>
 
             <!-- Search Bar Box with Dropdown -->
             <div ref="searchContainer" class="space-y-2 relative">
@@ -223,14 +271,27 @@ onUnmounted(() => {
                     </h3>
                 </div>
 
-                <div v-if="isLoading" class="p-8 text-center text-sm text-slate-400">
-                    Loading words...
+                <!-- Dynamic Skeleton Loader Grid matching current page count -->
+                <div v-if="isLoading" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div 
+                        v-for="n in skeletonCount" 
+                        :key="n" 
+                        class="rounded-xl border border-sidebar-border/70 dark:border-sidebar-border dark:bg-slate-900/40 p-5 space-y-3 animate-pulse"
+                    >
+                        <div class="h-5 bg-slate-800 rounded w-1/3"></div>
+                        <div class="space-y-2">
+                            <div class="h-3 bg-slate-800/60 rounded w-full"></div>
+                            <div class="h-3 bg-slate-800/60 rounded w-4/5"></div>
+                        </div>
+                    </div>
                 </div>
 
+                <!-- Empty State -->
                 <div v-else-if="wordsPagination.data.length === 0" class="p-8 text-center text-sm text-slate-400">
                     No words found for this selection.
                 </div>
 
+                <!-- Content Grid -->
                 <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4 cursor-pointer">
                     <div 
                         v-for="item in wordsPagination.data" 
@@ -245,8 +306,8 @@ onUnmounted(() => {
                 <!-- Pagination Controls -->
                 <div v-if="wordsPagination.last_page > 1" class="flex justify-between items-center rounded-xl border border-sidebar-border/70 dark:bg-slate-900/40 p-4 mt-6">
                     <button 
-                        @click="changePage(wordsPagination.current_page - 1)"
-                        :disabled="wordsPagination.current_page <= 1"
+                        @click="changePage(wordsPagination.current_page - 1); isAlphabetFocused = true;"
+                        :disabled="wordsPagination.current_page <= 1 || isLoading"
                         class="px-4 py-2 dark:bg-slate-900 border border-sidebar-border/70 rounded-lg text-xs font-semibold text-slate-400 disabled:opacity-40"
                     >
                         ← Previous
@@ -254,7 +315,7 @@ onUnmounted(() => {
                     <span class="text-xs font-mono dark:text-slate-400">Page {{ wordsPagination.current_page }} of {{ wordsPagination.last_page }}</span>
                     <button 
                         @click="changePage(wordsPagination.current_page + 1); isAlphabetFocused = true;"
-                        :disabled="wordsPagination.current_page >= wordsPagination.last_page"
+                        :disabled="wordsPagination.current_page >= wordsPagination.last_page || isLoading"
                         class="px-4 py-2 dark:bg-slate-900 border border-sidebar-border/70 rounded-lg text-xs font-semibold dark:text-white dark:hover:bg-slate-800 disabled:opacity-40"
                     >
                         Next →
