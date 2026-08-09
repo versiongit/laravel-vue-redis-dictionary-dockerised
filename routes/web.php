@@ -3,9 +3,11 @@
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Models\Dictionary;
+use App\Models\SearchLog;
 use App\Models\WordOfTheDay;
 use App\Services\WordOfTheDayService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 
 Route::get('/', function () {
@@ -70,17 +72,23 @@ Route::get('words', function (Request $request) {
 Route::get('search', function (Request $request) {
     $startTime = microtime(true);
     $query = $request->input('q');
+    $paginate = $request->input('paginate');
     // $query = "v";
     // Return empty list if query is empty or too short
     if (!$query || strlen($query) < 1) {
         return response()->json([
             'results' => [],
+            'words' => [
+                'data' => [],
+                'current_page' => 1,
+                'last_page' => 1,
+                'total' => 0,
+            ],
             'execution_time' => 0
         ]);
     }
 
-    // Search database for words starting with $query
-    $suggestions = Dictionary::select('id', 'word', 'meaning')
+    $builder = Dictionary::select('id', 'word', 'meaning')
     ->where('word', 'LIKE', "%{$query}%")
     ->orderByRaw("
         CASE 
@@ -90,11 +98,36 @@ Route::get('search', function (Request $request) {
             ELSE 4
         END
     ", [$query, "{$query}%", "{$query}%"])
-    ->orderBy('word', 'ASC')
-    ->limit(5)
-    ->get();
+    ->orderBy('word', 'ASC');
+
+    if ($paginate) {
+        $words = $builder->paginate(10);
+        $executionTime = round((microtime(true) - $startTime) * 1000, 2);
+
+        SearchLog::create([
+            'user_id' => Auth::id(),
+            'query' => "{$query}",
+            'execution_time' => $executionTime,
+            'status' => '200 OK',
+        ]);
+
+        return response()->json([
+            'words' => $words,
+            'execution_time' => $executionTime
+        ]);
+    }
+
+    // Search database for words starting with $query
+    $suggestions = $builder->limit(5)->get();
 
     $executionTime = round((microtime(true) - $startTime) * 1000, 2);
+
+    // SearchLog::create([
+    //     'user_id' => Auth::id(),
+    //     'query' => "{$query}",
+    //     'execution_time' => $executionTime,
+    //     'status' => '200 OK',
+    // ]);
 
     // Returning an Eloquent collection automatically returns JSON (HTTP 200)
     return response()->json([
@@ -113,10 +146,61 @@ Route::get('search', function (Request $request) {
     // return response($entry, 200);
 })->middleware(['auth', 'verified'])->name('search');
 
+Route::get('/api/search', function (Request $request) {
+    $startTime = microtime(true);
+    $query = $request->input('q');
+
+    if (!$query || strlen($query) < 1) {
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Query parameter q is required.',
+            'results' => [],
+            'execution_time' => 0
+        ], 400);
+    }
+
+    $words = Dictionary::select('id', 'word', 'meaning')
+        ->where('word', 'LIKE', "%{$query}%")
+        ->orderByRaw("
+            CASE 
+                WHEN word = ? THEN 1
+                WHEN word LIKE ? AND word NOT LIKE '% %' THEN 2
+                WHEN word LIKE ? THEN 3
+                ELSE 4
+            END
+        ", [$query, "{$query}%", "{$query}%"])
+        ->orderBy('word', 'ASC')
+        ->paginate(10);
+
+    $executionTime = round((microtime(true) - $startTime) * 1000, 2);
+
+    return response()->json([
+        'status' => 'success',
+        'query' => $query,
+        'data' => $words,
+        'execution_time_ms' => $executionTime
+    ]);
+})->name('api.search');
 
 Route::get('stats', function () {
     $TotalWords = Dictionary::count();
-    return Inertia::render('Stats', ["TotalWords" => $TotalWords]);
+    $totalRequests = SearchLog::count();
+    $avgSpeed = round(SearchLog::avg('execution_time') ?? 0, 2);
+    $recentLogs = SearchLog::latest()->take(10)->get()->map(function ($log) {
+        return [
+            'query' => $log->query,
+            'speed' => $log->execution_time . ' ms',
+            'status' => $log->status,
+            'time' => $log->created_at->format('h:i:s A'),
+        ];
+    });
+
+    return Inertia::render('Stats', [
+        "TotalWords" => $TotalWords,
+        "totalRequests" => $totalRequests,
+        "avgSpeed" => $avgSpeed,
+        "queryLogs" => $recentLogs,
+    ]);
 })->middleware(['auth', 'verified'])->name('stats');
 
 Route::get('history', function () {

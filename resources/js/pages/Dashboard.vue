@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import axios from 'axios';
 
@@ -40,6 +40,7 @@ const suggestions = ref<WordItem[]>([]);
 const executionTime = ref<number>(0);
 const selectedLetter = ref<string | null>(null);
 const isAlphabetFocused = ref(false);
+const isSearchSubmitted = ref(false);
 const isLoading = ref(false);
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -64,14 +65,26 @@ let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 const fetchWords = async (page = 1) => {
     isLoading.value = true;
     try {
-        const response = await axios.get('/words', {
-            params: {
-                letter: selectedLetter.value,
-                page: page,
-            }
-        });
-        wordsPagination.value = response.data.words;
-        executionTime.value = response.data.execution_time;
+        if (isSearchSubmitted.value && searchQuery.value.trim()) {
+            const response = await axios.get('/search', {
+                params: {
+                    q: searchQuery.value,
+                    page: page,
+                    paginate: 1
+                }
+            });
+            wordsPagination.value = response.data.words;
+            executionTime.value = response.data.execution_time;
+        } else {
+            const response = await axios.get('/words', {
+                params: {
+                    letter: selectedLetter.value,
+                    page: page,
+                }
+            });
+            wordsPagination.value = response.data.words;
+            executionTime.value = response.data.execution_time;
+        }
     } catch (error) {
         console.error('Failed to fetch words:', error);
     } finally {
@@ -79,7 +92,25 @@ const fetchWords = async (page = 1) => {
     }
 };
 
+const executeSearch = () => {
+    if (!searchQuery.value.trim()) return;
+    isSearchSubmitted.value = true;
+    isAlphabetFocused.value = false;
+    suggestions.value = [];
+    fetchWords(1);
+};
+
+const resetSearch = () => {
+    searchQuery.value = '';
+    isSearchSubmitted.value = false;
+    isAlphabetFocused.value = false;
+    selectedLetter.value = null;
+    suggestions.value = [];
+    fetchWords(1);
+};
+
 const filterByLetter = (letter: string | null) => {
+    isSearchSubmitted.value = false;
     selectedLetter.value = letter;
     isAlphabetFocused.value = true;
     fetchWords(1);
@@ -115,6 +146,7 @@ const handleSearchInput = () => {
 const selectSuggestion = (item: WordItem) => {
     searchQuery.value = item.word;
     suggestions.value = [];
+    executeSearch();
 };
 
 const searchContainer = ref<HTMLElement | null>(null);
@@ -145,49 +177,42 @@ const isExpanded = ref(false)
         <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-6 transition-all duration-300">
             
             <!-- Word of the Day Banner -->
-<div 
-    v-if="!isAlphabetFocused && props.wordOfTheDay"
-    class="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-gradient-to-r from-indigo-900/90 via-indigo-900 to-indigo-900/80 dark:bg-gradient-to-r dark:from-indigo-900/50 dark:via-slate-900 dark:to-slate-900 p-6 transition-all duration-300"
->
-    <div class="flex justify-between items-start mb-2">
-        <div class="text-xs font-bold uppercase tracking-wider text-indigo-400">🌟 Word of the Day ({{ props.wordOfTheDay.date }})</div>
-        <Link 
-            :href="route('wotd.history')"
-            class="px-3 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 text-xs font-semibold border border-indigo-500/30 transition-all"
-        >
-            View Past Words →
-        </Link>
-    </div>
-    <h2 class="text-2xl font-black text-white capitalize mb-1">{{ props.wordOfTheDay.word }}</h2>
-    
-    <!-- Meaning with 200-character limit and Expand/Collapse toggle -->
-    <p class="text-slate-300 text-sm leading-relaxed">
-        {{ 
-            isExpanded || props.wordOfTheDay.meaning.length <= 200 
-                ? props.wordOfTheDay.meaning 
-                : props.wordOfTheDay.meaning.slice(0, 200) + '...' 
-        }}
-        <button 
-            v-if="props.wordOfTheDay.meaning.length > 200" 
-            @click="isExpanded = !isExpanded"
-            class="ml-1 text-indigo-400 hover:text-indigo-300 font-semibold underline focus:outline-none transition-colors"
-        >
-            {{ isExpanded ? 'Read less' : 'Read more' }}
-        </button>
-    </p>
+            <div 
+                v-if="!isAlphabetFocused && !isSearchSubmitted && props.wordOfTheDay"
+                class="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-gradient-to-r from-indigo-900/90 via-indigo-900 to-indigo-900/80 dark:bg-gradient-to-r dark:from-indigo-900/50 dark:via-slate-900 dark:to-slate-900 p-6 transition-all duration-300"
+            >
+                <div class="flex justify-between items-start mb-2">
+                    <div class="text-xs font-bold uppercase tracking-wider text-indigo-400">🌟 Word of the Day ({{ props.wordOfTheDay.date }})</div>
+                    <Link 
+                        :href="route('wotd.history')"
+                        class="px-3 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 text-xs font-semibold border border-indigo-500/30 transition-all"
+                    >
+                        View Past Words →
+                    </Link>
+                </div>
+                <h2 class="text-2xl font-black text-white capitalize mb-1">{{ props.wordOfTheDay.word }}</h2>
+                
+                <!-- Meaning with 200-character limit and Expand/Collapse toggle -->
+                <p class="text-slate-300 text-sm leading-relaxed">
+                    {{ 
+                        isExpanded || props.wordOfTheDay.meaning.length <= 200 
+                            ? props.wordOfTheDay.meaning 
+                            : props.wordOfTheDay.meaning.slice(0, 200) + '...' 
+                    }}
+                    <button 
+                        v-if="props.wordOfTheDay.meaning.length > 200" 
+                        @click="isExpanded = !isExpanded"
+                        class="ml-1 text-indigo-400 hover:text-indigo-300 font-semibold underline focus:outline-none transition-colors"
+                    >
+                        {{ isExpanded ? 'Read less' : 'Read more' }}
+                    </button>
+                </p>
 
-    <a 
-        :href="route('wotd.history')" 
-        class="table my-3 gap-2 px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-bold transition-all shadow-sm group"
-    >
-        <span>View History of Word of the Day</span>
-        <span class="transition-transform group-hover:translate-x-0.5">→</span>
-    </a>
-</div>
+            </div>
 
             <!-- Search Bar Box with Dropdown -->
             <div ref="searchContainer" class="space-y-2 relative">
-                <div v-if="!isAlphabetFocused" class="relative flex items-center dark:text-white bg-gray-100 dark:bg-slate-900 border border-sidebar-border/70 dark:border-sidebar-border rounded-xl p-2 shadow-xl focus-within:border-indigo-500 transition-all">
+                <form v-if="!isAlphabetFocused" @submit.prevent="executeSearch" class="relative flex items-center dark:text-white bg-gray-100 dark:bg-slate-900 border border-sidebar-border/70 dark:border-sidebar-border rounded-xl p-2 shadow-xl focus-within:border-indigo-500 transition-all">
                     <input 
                         type="text" 
                         v-model="searchQuery"
@@ -195,10 +220,18 @@ const isExpanded = ref(false)
                         placeholder="Search dictionary (e.g., algorithm, vue, database)..."
                         class="w-full bg-transparent px-4 py-3 text-base dark:text-white dark:placeholder-slate-500 focus:outline-none"
                     >
-                    <button class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-3 rounded-lg transition-all text-sm">
+                    <button 
+                        v-if="isSearchSubmitted"
+                        type="button" 
+                        @click="resetSearch" 
+                        class="mr-2 text-xs font-semibold text-slate-400 hover:text-white transition-colors px-3 py-2 rounded-lg bg-slate-800"
+                    >
+                        Clear
+                    </button>
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-6 py-3 rounded-lg transition-all text-sm">
                         Search
                     </button>
-                </div>
+                </form>
 
                 <!-- Suggestions Dropdown -->
                 <div 
@@ -227,6 +260,7 @@ const isExpanded = ref(false)
 
             <!-- Expanded Alphabet Browse Section -->
             <div 
+                v-if="!isSearchSubmitted"
                 class="space-y-3 rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-slate-900/40 p-5 transition-all duration-300"
                 :class="{ 'ring-2 ring-indigo-500/50 bg-slate-900/80 p-6 shadow-2xl': isAlphabetFocused }"
             >
@@ -267,7 +301,9 @@ const isExpanded = ref(false)
             <div class="space-y-4">
                 <div class="flex justify-between items-center">
                     <h3 class="text-base font-bold text-dark dark:text-white">
-                        Dictionary Results <span class="text-xs text-slate-400 font-normal">({{ wordsPagination.total }} words found)</span>
+                        <span v-if="isSearchSubmitted">Search Results for "{{ searchQuery }}"</span>
+                        <span v-else>Dictionary Results</span>
+                        <span class="text-xs text-slate-400 font-normal ml-2">({{ wordsPagination.total }} words found)</span>
                     </h3>
                 </div>
 

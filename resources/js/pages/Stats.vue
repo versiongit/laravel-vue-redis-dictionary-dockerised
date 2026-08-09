@@ -2,7 +2,7 @@
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, watchEffect } from 'vue';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -16,6 +16,18 @@ const props = defineProps({
     type: Number,
     required: true,
   },
+  totalRequests: {
+    type: Number,
+    default: 0,
+  },
+  avgSpeed: {
+    type: Number,
+    default: 0,
+  },
+  queryLogs: {
+    type: Array,
+    default: () => [],
+  },
 });
 
 const stats = ref([
@@ -24,12 +36,22 @@ const stats = ref([
     { label: 'Search Requests', value: '3,842', sub: 'Total Logged Queries', color: 'text-indigo-400' },
 ]);
 
-const queryLogs = ref([
-    { query: 'detail=algorithm', speed: '1.12 ms', status: '200 OK', time: '10:42:01 AM' },
-    { query: 'word=data', speed: '0.84 ms', status: '200 OK', time: '10:41:45 AM' },
-    { query: 'letter=A&page=1', speed: '2.05 ms', status: '200 OK', time: '10:40:12 AM' },
-    { query: 'detail=database', speed: '0.95 ms', status: '200 OK', time: '10:38:50 AM' },
-]);
+const queryLogs = ref([]);
+
+watchEffect(() => {
+    if (props.TotalWords !== undefined) {
+        stats.value[0].value = props.TotalWords.toLocaleString();
+    }
+    if (props.avgSpeed !== undefined) {
+        stats.value[1].value = `${props.avgSpeed} ms`;
+    }
+    if (props.totalRequests !== undefined) {
+        stats.value[2].value = props.totalRequests.toLocaleString();
+    }
+    if (props.queryLogs && props.queryLogs.length > 0) {
+        queryLogs.value = props.queryLogs as any;
+    }
+});
 </script>
 
 <template>
@@ -61,16 +83,19 @@ const queryLogs = ref([
                         <p class="text-xs text-slate-400">Live request execution metrics and latency monitoring</p>
                     </div>
                     <span class="px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 text-xs font-mono font-bold border border-emerald-500/20">
-                        ● Engine Active
+                        ● Stats Active
                     </span>
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-300">
+                    <div v-if="!queryLogs.length" class="p-4 text-slate-400 text-sm">
+                        <p>Nothing to show. Start using the search bar to populate the logs.</p>
+                    </div>
+                    <table v-if="queryLogs.length" class="w-full text-left text-sm text-slate-300">
                         <thead class="text-xs font-mono uppercase text-slate-500 border-b border-sidebar-border/70">
                             <tr>
                                 <th class="py-3 px-4">Timestamp</th>
-                                <th class="py-3 px-4">Query / Endpoint</th>
+                                <th class="py-3 px-4">Query</th>
                                 <th class="py-3 px-4">Status</th>
                                 <th class="py-3 px-4 text-right">Execution Speed</th>
                             </tr>
