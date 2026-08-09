@@ -1,21 +1,19 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 use App\Models\Dictionary;
 use App\Models\SearchLog;
 use App\Models\WordOfTheDay;
 use App\Services\WordOfTheDayService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::get('/', function () {
     return Inertia::render('Welcome');
 })->name('home');
 
 Route::get('dashboard', function (WordOfTheDayService $wotdService) {
-    
     $wotdRecord = $wotdService->getOrGenerateForToday();
 
     $wordOfTheDay = $wotdRecord ? [
@@ -25,7 +23,7 @@ Route::get('dashboard', function (WordOfTheDayService $wotdService) {
     ] : null;
 
     return Inertia::render('Dashboard', [
-        'wordOfTheDay' => $wordOfTheDay
+        'wordOfTheDay' => $wordOfTheDay,
     ]);
 })->middleware(['auth', 'verified'])->name('dashboard');
 
@@ -46,7 +44,7 @@ Route::get('word-of-the-day/history', function () {
 
     return Inertia::render('WordOfTheDayHistory', [
         'history' => $history,
-        'year' => $currentYear
+        'year' => $currentYear,
     ]);
 })->middleware(['auth', 'verified'])->name('wotd.history');
 
@@ -63,9 +61,12 @@ Route::get('words', function (Request $request) {
     $words = $query->orderBy('word', 'ASC')->paginate(10);
     $executionTime = round((microtime(true) - $startTime) * 1000, 2);
 
+    $favouriteIds = Auth::user() ? Auth::user()->favourites()->pluck('dictionary_id')->toArray() : [];
+
     return response()->json([
         'words' => $words,
-        'execution_time' => $executionTime
+        'execution_time' => $executionTime,
+        'favourite_ids' => $favouriteIds,
     ]);
 })->middleware(['auth', 'verified'])->name('words');
 
@@ -73,9 +74,9 @@ Route::get('search', function (Request $request) {
     $startTime = microtime(true);
     $query = $request->input('q');
     $paginate = $request->input('paginate');
-    // $query = "v";
+
     // Return empty list if query is empty or too short
-    if (!$query || strlen($query) < 1) {
+    if (! $query || strlen($query) < 1) {
         return response()->json([
             'results' => [],
             'words' => [
@@ -84,21 +85,24 @@ Route::get('search', function (Request $request) {
                 'last_page' => 1,
                 'total' => 0,
             ],
-            'execution_time' => 0
+            'execution_time' => 0,
+            'favourite_ids' => [],
         ]);
     }
 
     $builder = Dictionary::select('id', 'word', 'meaning')
-    ->where('word', 'LIKE', "%{$query}%")
-    ->orderByRaw("
-        CASE 
-            WHEN word = ? THEN 1
-            WHEN word LIKE ? AND word NOT LIKE '% %' THEN 2
-            WHEN word LIKE ? THEN 3
-            ELSE 4
-        END
-    ", [$query, "{$query}%", "{$query}%"])
-    ->orderBy('word', 'ASC');
+        ->where('word', 'LIKE', "%{$query}%")
+        ->orderByRaw("
+            CASE
+                WHEN word = ? THEN 1
+                WHEN word LIKE ? AND word NOT LIKE '% %' THEN 2
+                WHEN word LIKE ? THEN 3
+                ELSE 4
+            END
+        ", [$query, "{$query}%", "{$query}%"])
+        ->orderBy('word', 'ASC');
+
+    $favouriteIds = Auth::user() ? Auth::user()->favourites()->pluck('dictionary_id')->toArray() : [];
 
     if ($paginate) {
         $words = $builder->paginate(10);
@@ -113,56 +117,39 @@ Route::get('search', function (Request $request) {
 
         return response()->json([
             'words' => $words,
-            'execution_time' => $executionTime
+            'execution_time' => $executionTime,
+            'favourite_ids' => $favouriteIds,
         ]);
     }
 
     // Search database for words starting with $query
     $suggestions = $builder->limit(5)->get();
-
     $executionTime = round((microtime(true) - $startTime) * 1000, 2);
 
-    // SearchLog::create([
-    //     'user_id' => Auth::id(),
-    //     'query' => "{$query}",
-    //     'execution_time' => $executionTime,
-    //     'status' => '200 OK',
-    // ]);
-
-    // Returning an Eloquent collection automatically returns JSON (HTTP 200)
     return response()->json([
         'results' => $suggestions,
-        'execution_time' => $executionTime
+        'execution_time' => $executionTime,
+        'favourite_ids' => $favouriteIds,
     ]);
-    // return response()->json($suggestions);
-    // // Fetch the first matching record safely
-    // $entry = Dictionary::where("word", "verbose")->limit(5)->get();
-
-    // if (!$entry) {
-    //     return response('Word not found', 404);
-    // }
-
-    // // Must use 'return' here
-    // return response($entry, 200);
 })->middleware(['auth', 'verified'])->name('search');
 
 Route::get('/api/search', function (Request $request) {
     $startTime = microtime(true);
     $query = $request->input('q');
 
-    if (!$query || strlen($query) < 1) {
+    if (! $query || strlen($query) < 1) {
         return response()->json([
             'status' => 'error',
             'message' => 'Query parameter q is required.',
             'results' => [],
-            'execution_time' => 0
+            'execution_time' => 0,
         ], 400);
     }
 
     $words = Dictionary::select('id', 'word', 'meaning')
         ->where('word', 'LIKE', "%{$query}%")
         ->orderByRaw("
-            CASE 
+            CASE
                 WHEN word = ? THEN 1
                 WHEN word LIKE ? AND word NOT LIKE '% %' THEN 2
                 WHEN word LIKE ? THEN 3
@@ -178,7 +165,7 @@ Route::get('/api/search', function (Request $request) {
         'status' => 'success',
         'query' => $query,
         'data' => $words,
-        'execution_time_ms' => $executionTime
+        'execution_time_ms' => $executionTime,
     ]);
 })->name('api.search');
 
@@ -189,17 +176,17 @@ Route::get('stats', function () {
     $recentLogs = SearchLog::latest()->take(10)->get()->map(function ($log) {
         return [
             'query' => $log->query,
-            'speed' => $log->execution_time . ' ms',
+            'speed' => $log->execution_time.' ms',
             'status' => $log->status,
             'time' => $log->created_at->format('h:i:s A'),
         ];
     });
 
     return Inertia::render('Stats', [
-        "TotalWords" => $TotalWords,
-        "totalRequests" => $totalRequests,
-        "avgSpeed" => $avgSpeed,
-        "queryLogs" => $recentLogs,
+        'TotalWords' => $TotalWords,
+        'totalRequests' => $totalRequests,
+        'avgSpeed' => $avgSpeed,
+        'queryLogs' => $recentLogs,
     ]);
 })->middleware(['auth', 'verified'])->name('stats');
 
@@ -215,29 +202,39 @@ Route::get('history', function () {
         ]);
 
     return Inertia::render('History', [
-        'history' => $history
+        'history' => $history,
     ]);
 })->middleware(['auth', 'verified'])->name('history');
 
 Route::get('favourite', function () {
-    // Requires User model relationship 'favourites' -> belongsToMany(Dictionary::class)
     $favourites = Auth::user()->favourites()->paginate(12);
 
     return Inertia::render('Favourite', [
-        'favourites' => $favourites
+        'favourites' => $favourites,
     ]);
 })->middleware(['auth', 'verified'])->name('favourite');
 
+Route::post('favourite/toggle', function (Request $request) {
+    $request->validate([
+        'dictionary_id' => 'required|exists:dictionary,id',
+    ]);
+
+    $user = Auth::user();
+    $dictionaryId = $request->input('dictionary_id');
+
+    $attached = $user->favourites()->toggle($dictionaryId);
+    $isFavourite = count($attached['attached']) > 0;
+
+    return response()->json([
+        'status' => 'success',
+        'is_favourite' => $isFavourite,
+    ]);
+})->middleware(['auth', 'verified'])->name('favourite.toggle');
+
 Route::get('/api', function () {
-    $data = Dictionary::select()->where("word","verbose")->limit(1)->get();
-    if(count($data)){
-    //     echo "<pre>";
-    //     echo "Word: " . $data[0]->word;
-    //     echo "<br>";
-    //     echo "Meaning: " . $data[0]->meaning;
-    //     echo "</pre>";
-    }
-    return view("apiPage", ["data" => $data]);
+    $data = Dictionary::select()->where('word', 'verbose')->limit(1)->get();
+
+    return view('apiPage', ['data' => $data]);
 })->name('api');
 
 require __DIR__.'/settings.php';
