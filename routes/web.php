@@ -204,11 +204,28 @@ Route::get('stats', function () {
 })->middleware(['auth', 'verified'])->name('stats');
 
 Route::get('history', function () {
-    return Inertia::render('History');
+    $history = SearchLog::where('user_id', Auth::id())
+        ->latest()
+        ->paginate(15)
+        ->through(fn ($log) => [
+            'id' => $log->id,
+            'query' => $log->query,
+            'execution_time' => $log->execution_time,
+            'created_at' => $log->created_at->diffForHumans(),
+        ]);
+
+    return Inertia::render('History', [
+        'history' => $history
+    ]);
 })->middleware(['auth', 'verified'])->name('history');
 
 Route::get('favourite', function () {
-    return Inertia::render('Favourite');
+    // Requires User model relationship 'favourites' -> belongsToMany(Dictionary::class)
+    $favourites = Auth::user()->favourites()->paginate(12);
+
+    return Inertia::render('Favourite', [
+        'favourites' => $favourites
+    ]);
 })->middleware(['auth', 'verified'])->name('favourite');
 
 Route::get('/api', function () {
