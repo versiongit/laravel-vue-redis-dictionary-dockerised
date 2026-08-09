@@ -12,36 +12,70 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-defineProps<{
-    name?: string;
-}>();
-
 interface WordItem {
     id: number;
     word: string;
     meaning: string;
 }
 
+interface PaginationData {
+    data: WordItem[];
+    current_page: number;
+    last_page: number;
+    total: number;
+}
+
 const searchQuery = ref('');
 const suggestions = ref<WordItem[]>([]);
-const executionTime = ref<number>(1.12);
+const executionTime = ref<number>(0);
 const selectedLetter = ref<string | null>(null);
-const currentPage = ref(1);
+const isAlphabetFocused = ref(false);
+const isLoading = ref(false);
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+const wordsPagination = ref<PaginationData>({
+    data: [],
+    current_page: 1,
+    last_page: 1,
+    total: 0,
+});
 
 const wordOfTheDay = {
     word: 'Algorithm',
     meaning: 'A self-contained step-by-step set of operations to be performed by a computer system.'
 };
 
-const sampleWords = ref<WordItem[]>([
-    { id: 101, word: 'algorithm', meaning: 'A process or set of rules to be followed in calculations or other problem-solving operations.' },
-    { id: 102, word: 'API', meaning: 'Application Programming Interface: A set of functions allowing applications to access system features.' },
-    { id: 103, word: 'backend', meaning: 'The server-side part of a web application responsible for managing data and logic.' },
-    { id: 104, word: 'binary', meaning: 'A system of numerical notation using digits 0 and 1.' }
-]);
-
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+const fetchWords = async (page = 1) => {
+    isLoading.value = true;
+    try {
+        const response = await axios.get('/words', {
+            params: {
+                letter: selectedLetter.value,
+                page: page,
+            }
+        });
+        wordsPagination.value = response.data.words;
+        executionTime.value = response.data.execution_time;
+    } catch (error) {
+        console.error('Failed to fetch words:', error);
+    } finally {
+        isLoading.value = false;
+    }
+};
+
+const filterByLetter = (letter: string | null) => {
+    selectedLetter.value = letter;
+    isAlphabetFocused.value = true;
+    fetchWords(1);
+};
+
+const changePage = (page: number) => {
+    if (page >= 1 && page <= wordsPagination.value.last_page) {
+        fetchWords(page);
+    }
+};
 
 const handleSearchInput = () => {
     if (debounceTimer) clearTimeout(debounceTimer);
@@ -79,6 +113,7 @@ const handleClickOutside = (event: MouseEvent) => {
 
 onMounted(() => {
     document.addEventListener('click', handleClickOutside);
+    fetchWords(1);
 });
 
 onUnmounted(() => {
@@ -90,10 +125,13 @@ onUnmounted(() => {
     <Head title="Dashboard - Search Engine" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-6">
+        <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-6 transition-all duration-300">
             
             <!-- Word of the Day Banner -->
-            <div class="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-gradient-to-r from-indigo-900/90 via-indigo-900 to-indigo-900/80 dark:bg-gradient-to-r dark:from-indigo-900/50 dark:via-slate-900 dark:to-slate-900 p-6">
+            <div 
+                v-if="!isAlphabetFocused"
+                class="relative overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-gradient-to-r from-indigo-900/90 via-indigo-900 to-indigo-900/80 dark:bg-gradient-to-r dark:from-indigo-900/50 dark:via-slate-900 dark:to-slate-900 p-6 transition-all duration-300"
+            >
                 <div class="text-xs font-bold uppercase tracking-wider text-indigo-400 mb-2">🌟 Word of the Day</div>
                 <h2 class="text-2xl font-black text-white capitalize mb-1">{{ wordOfTheDay.word }}</h2>
                 <p class="text-slate-300 text-sm max-w-3xl leading-relaxed">{{ wordOfTheDay.meaning }}</p>
@@ -101,7 +139,7 @@ onUnmounted(() => {
 
             <!-- Search Bar Box with Dropdown -->
             <div ref="searchContainer" class="space-y-2 relative">
-                <div class="relative flex items-center dark:text-white bg-gray-100 dark:bg-slate-900 border border-sidebar-border/70 dark:border-sidebar-border rounded-xl p-2 shadow-xl focus-within:border-indigo-500 transition-all">
+                <div v-if="!isAlphabetFocused" class="relative flex items-center dark:text-white bg-gray-100 dark:bg-slate-900 border border-sidebar-border/70 dark:border-sidebar-border rounded-xl p-2 shadow-xl focus-within:border-indigo-500 transition-all">
                     <input 
                         type="text" 
                         v-model="searchQuery"
@@ -139,23 +177,38 @@ onUnmounted(() => {
                 </div>
             </div>
 
-            <!-- Alphabet Browse Section -->
-            <div class="space-y-3">
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Browse by Alphabet</h3>
+            <!-- Expanded Alphabet Browse Section -->
+            <div 
+                class="space-y-3 rounded-xl border border-sidebar-border/70 dark:border-sidebar-border bg-slate-900/40 p-5 transition-all duration-300"
+                :class="{ 'ring-2 ring-indigo-500/50 bg-slate-900/80 p-6 shadow-2xl': isAlphabetFocused }"
+            >
+                <div class="flex justify-between items-center">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Browse by Alphabet <span v-if="selectedLetter" class="text-indigo-400 font-bold">({{ selectedLetter }})</span>
+                    </h3>
+                    <button 
+                        v-if="isAlphabetFocused"
+                        @click="isAlphabetFocused = false"
+                        class="text-xs text-slate-400 hover:text-white transition-colors"
+                    >
+                        ✕ Reset View
+                    </button>
+                </div>
+                
                 <div class="flex flex-wrap gap-2">
                     <button 
-                        @click="selectedLetter = null"
-                        :class="!selectedLetter ? 'bg-indigo-600 text-white' : 'dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'"
-                        class="px-3 py-2 rounded-xl text-xs font-bold transition-all border border-sidebar-border/70"
+                        @click="filterByLetter(null)"
+                        :class="!selectedLetter ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'"
+                        class="px-4 py-2.5 rounded-xl text-xs font-bold transition-all border border-sidebar-border/70"
                     >
                         ALL
                     </button>
                     <button 
                         v-for="letter in alphabet" 
                         :key="letter"
-                        @click="selectedLetter = letter"
-                        :class="selectedLetter === letter ? 'bg-indigo-600 text-white' : 'dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'"
-                        class="w-9 h-9 rounded-xl text-xs font-bold transition-all border border-sidebar-border/70 flex items-center justify-center"
+                        @click="filterByLetter(letter)"
+                        :class="selectedLetter === letter ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'"
+                        class="w-10 h-10 rounded-xl text-xs font-bold transition-all border border-sidebar-border/70 flex items-center justify-center"
                     >
                         {{ letter }}
                     </button>
@@ -164,25 +217,46 @@ onUnmounted(() => {
 
             <!-- Results Grid -->
             <div class="space-y-4">
-                <h3 class="text-base font-bold text-dark dark:text-white">Dictionary Results</h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-base font-bold text-dark dark:text-white">
+                        Dictionary Results <span class="text-xs text-slate-400 font-normal">({{ wordsPagination.total }} words found)</span>
+                    </h3>
+                </div>
+
+                <div v-if="isLoading" class="p-8 text-center text-sm text-slate-400">
+                    Loading words...
+                </div>
+
+                <div v-else-if="wordsPagination.data.length === 0" class="p-8 text-center text-sm text-slate-400">
+                    No words found for this selection.
+                </div>
+
+                <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4 cursor-pointer">
                     <div 
-                        v-for="item in sampleWords" 
+                        v-for="item in wordsPagination.data" 
                         :key="item.id"
                         class="rounded-xl border border-sidebar-border/70 dark:border-sidebar-border dark:bg-slate-900/40 p-5 space-y-2 dark:hover:border-indigo-500/50 transition-all"
                     >
                         <h4 class="text-lg font-bold text-slate dark:text-white capitalize">{{ item.word }}</h4>
-                        <p class="dark:text-slate-300 text-xs leading-relaxed">{{ item.meaning }}</p>
+                        <p class="dark:text-slate-300 text-xs leading-relaxed">{{ item.meaning.length > 150 ? item.meaning.slice(0, 150) + '...' : item.meaning }}</p>
                     </div>
                 </div>
 
                 <!-- Pagination Controls -->
-                <div class="flex justify-between items-center rounded-xl border border-sidebar-border/70 dark:bg-slate-900/40 p-4 mt-6">
-                    <button class="px-4 py-2 dark:bg-slate-900 border border-sidebar-border/70 rounded-lg text-xs font-semibold text-slate-400">
+                <div v-if="wordsPagination.last_page > 1" class="flex justify-between items-center rounded-xl border border-sidebar-border/70 dark:bg-slate-900/40 p-4 mt-6">
+                    <button 
+                        @click="changePage(wordsPagination.current_page - 1)"
+                        :disabled="wordsPagination.current_page <= 1"
+                        class="px-4 py-2 dark:bg-slate-900 border border-sidebar-border/70 rounded-lg text-xs font-semibold text-slate-400 disabled:opacity-40"
+                    >
                         ← Previous
                     </button>
-                    <span class="text-xs font-mono dark:text-slate-400">Page {{ currentPage }} of 5</span>
-                    <button class="px-4 py-2 dark:bg-slate-900 border border-sidebar-border/70 rounded-lg text-xs font-semibold dark:text-white dark:hover:bg-slate-800">
+                    <span class="text-xs font-mono dark:text-slate-400">Page {{ wordsPagination.current_page }} of {{ wordsPagination.last_page }}</span>
+                    <button 
+                        @click="changePage(wordsPagination.current_page + 1); isAlphabetFocused = true;"
+                        :disabled="wordsPagination.current_page >= wordsPagination.last_page"
+                        class="px-4 py-2 dark:bg-slate-900 border border-sidebar-border/70 rounded-lg text-xs font-semibold dark:text-white dark:hover:bg-slate-800 disabled:opacity-40"
+                    >
                         Next →
                     </button>
                 </div>

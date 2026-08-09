@@ -14,6 +14,25 @@ Route::get('dashboard', function () {
     return Inertia::render('Dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
+Route::get('words', function (Request $request) {
+    $startTime = microtime(true);
+    $letter = $request->input('letter');
+
+    $query = Dictionary::select('id', 'word', 'meaning');
+
+    if ($letter && preg_match('/^[A-Za-z]$/', $letter)) {
+        $query->where('word', 'LIKE', "{$letter}%");
+    }
+
+    $words = $query->orderBy('word', 'ASC')->paginate(10);
+    $executionTime = round((microtime(true) - $startTime) * 1000, 2);
+
+    return response()->json([
+        'words' => $words,
+        'execution_time' => $executionTime
+    ]);
+})->middleware(['auth', 'verified'])->name('words');
+
 Route::get('search', function (Request $request) {
     $startTime = microtime(true);
     $query = $request->input('q');
