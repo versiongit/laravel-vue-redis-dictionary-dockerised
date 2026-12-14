@@ -14,14 +14,14 @@ class LoadDictionaryToRedis extends Command
 
     public function handle(): int
     {
-        if (! $this->option('force') && Redis::hlen('dictionary:by_id') > 0) {
-            $count = Redis::hlen('dictionary:by_id');
+        if (! $this->option('force') && Redis::hLen('dictionary:by_id') > 0 && Redis::exists('dictionary:lex_blob')) {
+            $count = Redis::hLen('dictionary:by_id');
             $this->info("Dictionary already loaded in Redis ({$count} entries). Skipping.");
             return self::SUCCESS;
         }
 
         if ($this->option('force')) {
-            Redis::del('dictionary:by_id', 'dictionary:lex', 'dictionary:by_word');
+            Redis::del('dictionary:by_id', 'dictionary:lex', 'dictionary:by_word', 'dictionary:lex_blob');
         }
 
         $this->info('Loading dictionary from SQLite into Redis...');
@@ -44,6 +44,9 @@ class LoadDictionaryToRedis extends Command
             $this->flushChunk($chunk);
         }
 
+        $allMembers = Redis::zRange('dictionary:lex', 0, -1);
+        Redis::set('dictionary:lex_blob', implode("\n", $allMembers));
+
         $seconds = round(microtime(true) - $start, 2);
         $this->info("Loaded {$count} entries into Redis in {$seconds}s.");
 
@@ -52,7 +55,10 @@ class LoadDictionaryToRedis extends Command
 
     private function flushChunk(array $chunk): void
     {
-        Redis::pipeline(function ($pipe) use ($chunk) {
+        /** @var \Illuminate\Redis\Connections\PhpRedisConnection $redis */
+        $redis = Redis::connection();
+
+        $redis->pipeline(function ($pipe) use ($chunk) {
             foreach ($chunk as $row) {
                 $id = (string) $row->id;
                 $word = trim((string) $row->word);
@@ -64,7 +70,7 @@ class LoadDictionaryToRedis extends Command
                     'meaning' => $row->meaning,
                 ], JSON_UNESCAPED_UNICODE));
 
-                $pipe->zAdd('dictionary:lex', 0, $lower . '|' . $id);
+                $pipe->zAdd('dictionary:lex', 0, $lower . "\t" . $id);
                 $pipe->hSetNx('dictionary:by_word', $lower, $id);
             }
         });
