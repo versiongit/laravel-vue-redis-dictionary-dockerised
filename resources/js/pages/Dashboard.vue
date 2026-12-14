@@ -287,23 +287,27 @@ onUnmounted(() => {
                 <!-- Suggestions Dropdown -->
                 <div
                     v-if="suggestions.length > 0"
-                    class="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-xl border border-sidebar-border/70 bg-white shadow-2xl dark:bg-indigo-900"
+                    class="absolute left-0 right-0 top-full z-50 mt-2 max-h-[60vh] overflow-y-auto rounded-xl border border-sidebar-border/70 bg-white shadow-2xl dark:bg-indigo-900"
                 >
                     <ul>
                         <li
                             v-for="item in suggestions"
                             :key="item.id"
                             @click="selectSuggestion(item)"
-                            class="flex cursor-pointer items-center justify-between border-b border-sidebar-border/40 px-4 py-3 transition-colors last:border-0 hover:bg-indigo-600/10 dark:hover:bg-indigo-600/50"
+                            class="flex cursor-pointer items-center justify-between gap-2 border-b border-sidebar-border/40 px-4 py-3 transition-colors last:border-0 hover:bg-indigo-600/10 dark:hover:bg-indigo-600/50"
                         >
-                            <div>
-                                <span class="font-bold text-gray-500 capitalize dark:text-white">{{ item.word }}</span>
-                                <p class="mt-0.5 truncate text-xs text-slate-400">{{ item.meaning }}</p>
+                            <div class="min-w-0 flex-1">
+                                <span class="block truncate font-bold text-gray-500 capitalize dark:text-white">
+                                    {{ item.word }}
+                                </span>
+                                <p class="mt-0.5 truncate text-xs text-slate-400">
+                                    {{ item.meaning }}
+                                </p>
                             </div>
                             <button
                                 type="button"
                                 @click.stop="toggleFavourite(item.id, $event)"
-                                class="ml-2 rounded p-1 text-slate-400 transition-colors hover:text-amber-400 dark:hover:text-amber-400"
+                                class="shrink-0 rounded p-1 text-slate-400 transition-colors hover:text-amber-400 dark:hover:text-amber-400"
                                 :title="isFavourite(item.id) ? 'Remove from Favourites' : 'Add to Favourites'"
                             >
                                 <Star :class="['h-4 w-4', isFavourite(item.id) ? 'fill-amber-400 text-amber-400' : 'text-slate-400']" />
