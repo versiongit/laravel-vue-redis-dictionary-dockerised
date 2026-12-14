@@ -1,4 +1,25 @@
 services:
+  app:
+    build: .
+    container_name: dictionary-app
+    ports:
+      - "8000:80"
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:8000
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /var/www/html/database/database.sqlite
+      SESSION_DRIVER: database
+      DICTIONARY_DRIVER: redis
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    volumes:
+      - ./database:/var/www/html/database
+    depends_on:
+      - redis
+
   redis:
     image: redis:7-alpine
     container_name: dictionary-redis

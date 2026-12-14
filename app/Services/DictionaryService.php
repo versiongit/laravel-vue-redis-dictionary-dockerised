@@ -147,6 +147,42 @@ class DictionaryService
             try {
                 if ($this->isRedisReady()) {
                     $lower = mb_strtolower(trim($query), 'UTF-8');
+
+                    // Fast path for autocomplete dropdown (avoids scanning 102k words on every keystroke)
+                    if (! $paginate) {
+                        $prefixMembers = Redis::zRangeByLex('dictionary:lex', "[{$lower}", "[{$lower}\xff", 0, 300);
+                        $rank1 = [];
+                        $rank2 = [];
+                        $rank3 = [];
+
+                        foreach ($prefixMembers as $member) {
+                            $pos = strrpos($member, "\t");
+                            if ($pos === false) {
+                                continue;
+                            }
+
+                            $word = substr($member, 0, $pos);
+                            $id = substr($member, $pos + 1);
+
+                            if ($word === $lower) {
+                                $rank1[] = $id;
+                            } elseif (! str_contains($word, ' ')) {
+                                $rank2[] = $id;
+                            } else {
+                                $rank3[] = $id;
+                            }
+                        }
+
+                        $topIds = array_slice(array_merge($rank1, $rank2, $rank3), 0, 5);
+
+                        if (count($topIds) === 5) {
+                            return [
+                                'result' => $this->fetchByIds($topIds),
+                                'driver' => 'redis',
+                            ];
+                        }
+                    }
+
                     $cacheKey = 'dictionary:search:' . md5($lower);
                     $cached = Redis::get($cacheKey);
 
@@ -261,12 +297,12 @@ class DictionaryService
             return [];
         }
 
-        $rawMap = Redis::hMGet('dictionary:by_id', $ids);
+        $rawList = Redis::hMGet('dictionary:by_id', $ids);
         $items = [];
 
-        foreach ($ids as $id) {
-            if (! empty($rawMap[$id])) {
-                $items[] = json_decode($rawMap[$id]);
+        foreach ($rawList as $raw) {
+            if (! empty($raw)) {
+                $items[] = json_decode($raw);
             }
         }
 
