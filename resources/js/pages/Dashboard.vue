@@ -4,7 +4,8 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/vue3';
 import axios from 'axios';
 import { Star } from 'lucide-vue-next';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch  } from 'vue';
+import { useDictionaryDriver } from '@/composables/useDictionaryDriver';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -39,6 +40,8 @@ interface PaginationData {
 const searchQuery = ref('');
 const suggestions = ref<WordItem[]>([]);
 const executionTime = ref<number>(0);
+const { driver } = useDictionaryDriver();
+const activeDriver = ref<string>(driver.value);
 const selectedLetter = ref<string | null>(null);
 const isAlphabetFocused = ref(false);
 const isSearchSubmitted = ref(false);
@@ -72,10 +75,12 @@ const fetchWords = async (page = 1) => {
                     q: searchQuery.value,
                     page: page,
                     paginate: 1,
+                    driver: driver.value,
                 },
             });
             wordsPagination.value = response.data.words;
             executionTime.value = response.data.execution_time;
+            activeDriver.value = response.data.driver ?? driver.value;
             if (response.data.favourite_ids) {
                 favouriteIds.value = response.data.favourite_ids;
             }
@@ -84,10 +89,12 @@ const fetchWords = async (page = 1) => {
                 params: {
                     letter: selectedLetter.value,
                     page: page,
+                    driver: driver.value,
                 },
             });
             wordsPagination.value = response.data.words;
             executionTime.value = response.data.execution_time;
+            activeDriver.value = response.data.driver ?? driver.value;
             if (response.data.favourite_ids) {
                 favouriteIds.value = response.data.favourite_ids;
             }
@@ -140,10 +147,14 @@ const handleSearchInput = () => {
     debounceTimer = setTimeout(async () => {
         try {
             const response = await axios.get('/search', {
-                params: { q: searchQuery.value },
+                params: { 
+                    q: searchQuery.value,
+                    driver: driver.value,
+                },
             });
             suggestions.value = response.data.results;
             executionTime.value = response.data.execution_time;
+            activeDriver.value = response.data.driver ?? driver.value;
             if (response.data.favourite_ids) {
                 favouriteIds.value = response.data.favourite_ids;
             }
@@ -211,6 +222,13 @@ onMounted(() => {
 
 onUnmounted(() => {
     document.removeEventListener('click', handleClickOutside);
+});
+
+watch(driver, () => {
+    fetchWords(1);
+    if (searchQuery.value.trim() && !isSearchSubmitted.value) {
+        handleSearchInput();
+    }
 });
 </script>
 
@@ -320,6 +338,16 @@ onUnmounted(() => {
                     <span class="inline-flex items-center rounded border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-bold text-emerald-400">
                         Query Execution Speed: {{ executionTime }} ms
                     </span>
+                    <span
+                     :class="
+                         activeDriver === 'redis'
+                             ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-400'
+                             : 'border-amber-500/20 bg-amber-500/10 text-amber-400'
+                     "
+                     class="inline-flex items-center rounded border px-2 py-0.5 font-bold uppercase"
+                 >
+                     Engine: {{ activeDriver }}
+                 </span>
                 </div>
             </div>
 

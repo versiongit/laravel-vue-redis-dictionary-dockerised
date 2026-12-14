@@ -3,6 +3,10 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItemType } from '@/types';
 
+import { useDictionaryDriver } from '@/composables/useDictionaryDriver';
+
+const { driver, setDriver } = useDictionaryDriver();
+
 defineProps<{
     breadcrumbs?: BreadcrumbItemType[];
 }>();
@@ -29,6 +33,35 @@ defineProps<{
                                 </template>
                             </BreadcrumbItem>
                             <BreadcrumbSeparator v-if="index !== breadcrumbs.length - 1" />
+                            <div class="ml-auto flex items-center gap-2">
+                                <span class="hidden text-xs font-medium text-muted-foreground sm:inline">Engine:</span>
+                                <div class="inline-flex rounded-lg border border-sidebar-border/70 bg-muted/50 p-0.5 text-xs font-semibold">
+                                    <button
+                                        type="button"
+                                        @click="setDriver('redis')"
+                                        :class="
+                                            driver === 'redis'
+                                                ? 'bg-emerald-600 text-white shadow-sm'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        "
+                                        class="rounded-md px-2.5 py-1 transition-all"
+                                    >
+                                        ⚡ Redis
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="setDriver('sqlite')"
+                                        :class="
+                                            driver === 'sqlite'
+                                                ? 'bg-amber-600 text-white shadow-sm'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        "
+                                        class="rounded-md px-2.5 py-1 transition-all"
+                                    >
+                                        🗄️ SQLite
+                                    </button>
+                                </div>
+                            </div>
                         </template>
                     </BreadcrumbList>
                 </Breadcrumb>
